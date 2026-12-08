@@ -18,12 +18,12 @@ REPORT_SEEDS = list(range(10))
 KS = [1, 3, 5, 10, 20]
 
 
-def make_harness(data: str, cache: str, backbones: bool = True) -> Harness:
+def make_harness(data: str, cache: str, backbones: bool = True, limit_gb: float | None = None) -> Harness:
     build = None
     if backbones:
         from clickdetect.backbones import build as build_backbone
         build = lambda key: build_backbone(key, threads=8)  # noqa: E731
-    return Harness(Path(data), Path(cache), build)
+    return Harness(Path(data), Path(cache), build, limit_gb)
 
 
 def environment() -> dict:

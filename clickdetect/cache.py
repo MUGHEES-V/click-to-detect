@@ -46,3 +46,19 @@ class FeatureCache:
 
     def size_bytes(self) -> int:
         return sum(f.stat().st_size for f in self.root.rglob("*") if f.is_file()) if self.root.exists() else 0
+
+    def evict(self, keep: set, limit_bytes: int, protect_engines: tuple = ()) -> int:
+        """Delete files not named in `keep` ((picture, engine, rung) triples), oldest first, until the folder is under the limit."""
+        wanted = {self.path(*k) for k in keep}
+        files = [f for f in self.root.rglob("*.npz") if f not in wanted]
+        files.sort(key=lambda f: f.stat().st_mtime)
+        size, removed = self.size_bytes(), 0
+        for f in files:
+            if size <= limit_bytes:
+                break
+            if f.parent.name in protect_engines:
+                continue
+            size -= f.stat().st_size
+            f.unlink()
+            removed += 1
+        return removed

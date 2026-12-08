@@ -26,6 +26,14 @@ from .classify import Model, train
 from .features import FeatureMap, rung_for_step
 
 STRIDES = {"dino": 14, "shuffle-s2": 8, "shuffle-s3": 16}
+# The finest rung each engine may use. DINO costs about four times as much for every doubling of the scale,
+# so it is not asked for cells much finer than its own patch.
+MAX_RUNG = {"dino": 2, "shuffle-s2": 4, "shuffle-s3": 4}
+
+
+def rung_of(engine: str, step_px: float) -> int:
+    """The rung of the scale ladder that gives cells closest to `step_px` pixels, within the engine's limit."""
+    return min(rung_for_step(step_px, STRIDES[engine]), MAX_RUNG[engine])
 
 # The size pass. Fixed, not tuned: see PROTOCOL.md.
 SIZE_ENGINE = "shuffle-s2"
@@ -122,7 +130,7 @@ def plan(provider: Provider, clicked: str, clicks_xy: np.ndarray, params: Params
         size_px = estimate_size(provider(clicked, SIZE_ENGINE, SIZE_RUNG), clicks_xy, seed)
     size = size_px
     step = step_px if step_px is not None else params.step * size
-    return Plan(size, step, rung_for_step(step, STRIDES[params.engine]))
+    return Plan(size, step, rung_of(params.engine, step))
 
 
 def fit(provider: Provider, clicked: str, clicks_xy: np.ndarray, params: Params, p: Plan, seed: int) -> Model:

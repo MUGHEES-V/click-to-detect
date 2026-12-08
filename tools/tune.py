@@ -31,6 +31,11 @@ ORDER = ["engine", "step", "thr", "nms", "lam", "neg", "spread", "smooth"]
 START = {"dino": Params(engine="dino"), "shuffle": Params(engine="shuffle-s2")}
 ROUNDS = 2
 K = 5
+# Second stage, written into PROTOCOL.md before the freeze: the first search ended with several settings on the edge of
+# its grid, so these values beyond the edge are added, and the settings named here are searched again from the chosen point.
+# The step is not extended: see PROTOCOL.md.
+EXTENSION = {"lam": [3.0, 10.0], "nms": [1.3, 1.6], "spread": [0.5]}
+EXTENSION_ORDER = ["lam", "nms", "spread", "thr"]
 
 
 def main():
@@ -40,9 +45,10 @@ def main():
     ap.add_argument("--data", default=DEFAULT_DATA)
     ap.add_argument("--cache", default=DEFAULT_CACHE)
     ap.add_argument("--workers", type=int, default=6)
+    ap.add_argument("--extend", action="store_true", help="second stage: search the extended grid from the chosen point")
     args = ap.parse_args()
 
-    h = make_harness(args.data, args.cache)
+    h = make_harness(args.data, args.cache, limit_gb=5.5)
     keys = sorted(k for k, side in h.split.items() if side == "tune")
     assert len(keys) == 16 and all(h.split[k] == "tune" for k in keys)
     out = Path(args.out)
@@ -70,15 +76,26 @@ def main():
             log.append(entry)
             save()
             print(f"  F1 {entry['f1']:.4f}  passed {entry['passed_mean']:.1f}  {entry['seconds']} s  cache {entry['cache_gb']} GB  {tag}", flush=True)
-            assert entry["cache_gb"] < 8, "cache over 8 GB"
+            assert entry["cache_gb"] < 15, "cache over 15 GB"
         return seen[tag]["f1"]
 
-    cur = START[args.engine]
+    first = json.loads(out.read_text(encoding="utf-8")).get("chosen") if out.exists() else None
+    order = ORDER
+    grid = dict(GRID)
+    if args.extend:
+        assert first, "run the first stage before --extend"
+        cur = Params(**first["params"])
+        order = EXTENSION_ORDER
+        grid.update({n: sorted(set(GRID[n]) | set(v)) for n, v in EXTENSION.items()})
+    else:
+        cur = START[args.engine]
     best = value_of(cur)
-    for rnd in range(ROUNDS):
+    # The extension stage is capped for cost: DINO ran two rounds, the fast engine runs one pass (see PROTOCOL.md).
+    rounds = 1 if (args.extend and args.engine == "shuffle") else ROUNDS
+    for rnd in range(rounds):
         changed = False
-        for name in ORDER:
-            values = GRID[name][args.engine] if name == "engine" else GRID[name]
+        for name in order:
+            values = grid[name][args.engine] if name == "engine" else grid[name]
             winner, winner_value = cur, best
             for v in values:
                 cand = cur.with_(**{name: v})
@@ -90,7 +107,14 @@ def main():
                 cur, best, changed = winner, winner_value, True
         if not changed:
             break
-    save({"params": cur.to_dict(), "f1": best})
+    if args.extend:
+        save(first)
+        doc = json.loads(out.read_text(encoding="utf-8"))
+        doc["extension"] = {"grid": EXTENSION, "order": EXTENSION_ORDER, "start": first}
+        doc["chosen"] = {"params": cur.to_dict(), "f1": best}
+        out.write_text(json.dumps(doc, indent=1) + "\n", encoding="utf-8", newline="\n")
+    else:
+        save({"params": cur.to_dict(), "f1": best})
     print("chosen:", cur.to_dict(), f"F1 {best:.4f}")
 
 

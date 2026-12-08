@@ -137,3 +137,10 @@ def test_params_round_trip(tmp_path):
     f = tmp_path / "s.json"
     f.write_text(json.dumps({"engines": {"shuffle": p.to_dict()}}))
     assert Params.load(f, "shuffle") == p
+
+
+def test_dino_is_not_asked_for_cells_finer_than_twice_its_patch_density():
+    from clickdetect.detect import MAX_RUNG, rung_of
+    assert rung_of("dino", 1.0) == MAX_RUNG["dino"] == 2
+    assert rung_of("shuffle-s2", 1.0) == 4
+    assert rung_of("dino", 14.0) == 0

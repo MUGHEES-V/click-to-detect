@@ -39,7 +39,7 @@ def main():
 
     seeds, ks = parse_ints(args.seeds), parse_ints(args.ks)
     frozen = json.loads(Path(args.settings).read_text(encoding="utf-8"))
-    h = make_harness(args.data, args.cache)
+    h = make_harness(args.data, args.cache, limit_gb=12.0)
     keys = sorted(k for k, side in h.split.items() if side == args.split)
     assert all(h.split[k] == args.split for k in keys)
     print(f"{args.split}: {len(keys)} sessions, K {ks}, seeds {seeds}", flush=True)
@@ -54,7 +54,13 @@ def main():
     for name, values in frozen["engines"].items():
         t0 = time.perf_counter()
         params = Params(**values)
-        res = h.evaluate(keys, params, ks, seeds, workers=args.workers, keep_points=True)
+        res = {key: [] for key in keys}
+        for k in ks:       # one K at a time, so the cache never has to hold the pictures of every K at once
+            tk = time.perf_counter()
+            part = h.evaluate(keys, params, [k], seeds, workers=args.workers, keep_points=True)
+            print(f"  {name} K={k}: {time.perf_counter() - tk:.0f} s", flush=True)
+            for key, runs in part.items():
+                res[key].extend(runs)
         points[name] = {}
         for key, runs in res.items():
             for r in runs:

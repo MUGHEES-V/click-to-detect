@@ -27,7 +27,7 @@ def main():
     ap.add_argument("--workers", type=int, default=6)
     args = ap.parse_args()
     frozen = json.loads(Path(args.settings).read_text(encoding="utf-8"))
-    h = make_harness(args.data, args.cache)
+    h = make_harness(args.data, args.cache, limit_gb=12.0)
     keys = sorted(k for k, side in h.split.items() if side == "tune")
     assert all(h.split[k] == "tune" for k in keys)
     spacing = {k: session_spacing(h.pics(k)) for k in keys}

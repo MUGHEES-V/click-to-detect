@@ -13,9 +13,9 @@ import numpy as np
 
 from .cache import FeatureCache
 from .dataset import Session, images, read_image, sessions, split_of
-from .detect import SIZE_ENGINE, SIZE_RUNG, STRIDES, Params, estimate_size
+from .detect import SIZE_ENGINE, SIZE_RUNG, Params, estimate_size, rung_of
 from .evaluate import Picture, clicks_for, passes, run_once, summarise, total
-from .features import extract, rung_for_step
+from .features import extract
 
 
 def session_table(data_root: Path) -> tuple[dict[str, Session], dict[str, str]]:
@@ -35,7 +35,9 @@ def pictures_of(session: Session) -> list[Picture]:
 
 
 class Harness:
-    def __init__(self, data_root: Path, cache_root: Path, build_backbone: Callable[[str], object] | None = None):
+    def __init__(self, data_root: Path, cache_root: Path, build_backbone: Callable[[str], object] | None = None,
+                 cache_limit_gb: float | None = None):
+        self.cache_limit_gb = cache_limit_gb
         self.data_root = Path(data_root)
         self.cache = FeatureCache(cache_root)
         self.sessions, self.split = session_table(self.data_root)
@@ -64,6 +66,10 @@ class Harness:
         missing = sorted(w for w in wanted if not self.cache.has(*w))
         if not missing:
             return
+        if self.cache_limit_gb:
+            gone = self.cache.evict(wanted, int(self.cache_limit_gb * 1e9))
+            if gone:
+                print(f"  cache over {self.cache_limit_gb} GB: removed {gone} files not needed now", flush=True)
         by_picture: dict[str, list] = {}
         for pid, engine, rung in missing:
             by_picture.setdefault(pid, []).append((engine, rung))
@@ -108,7 +114,7 @@ class Harness:
             for k in ks:
                 for s in seeds:
                     step = steps[key] if steps else params.step * sizes[f"{key}|{k}|{s}"]
-                    rung = rung_for_step(step, STRIDES[params.engine])
+                    rung = rung_of(params.engine, step)
                     out.update((p.id, params.engine, rung) for p in self.pics(key))
         return out
 
