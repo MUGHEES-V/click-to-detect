@@ -1,0 +1,18 @@
+{
+ "fails": {
+  "session": "maize/2_pleinefougeres_2019_1",
+  "picture": "plot_244_DJI_0186.png",
+  "labelled": 251,
+  "detected": 220,
+  "right": 205,
+  "session_f1_mean_over_seeds": 0.8074670967873363
+ },
+ "works": {
+  "session": "sugarbeet/3_charmont_2017_1",
+  "picture": "101_DSC01167.png",
+  "labelled": 84,
+  "detected": 83,
+  "right": 83,
+  "session_f1_mean_over_seeds": 0.9902092991565791
+ }
+}
