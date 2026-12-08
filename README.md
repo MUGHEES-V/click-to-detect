@@ -8,7 +8,7 @@ With 5 clicks and the DINOv2 engine, F1 is 0.955 to 0.990 on the 5 best of 11 he
 
 | Worked: sugar beet, 83 of 84 plants found | Weakest session: maize seedlings, 205 of 251 found |
 |---|---|
-| ![Sugar beet plants with a red dot on each, and two yellow rings for clicks](media/works.jpg) | ![Thin maize seedlings in a row, about half of the labelled boxes without a red dot](media/fails.jpg) |
+| ![Sugar beet plants with a red dot on each, and two yellow rings for clicks](media/works.jpg) | ![Thin maize seedlings in a row, most of the labelled boxes with a red dot and a few without](media/fails.jpg) |
 
 Red dots are detections, yellow rings are clicks (only those that fall in the cut-out), white boxes are the dataset's labels. Both are cut-outs of the first picture of a held-out session, drawn from the saved points of the held-out run, DINOv2 engine, 5 clicks, seed 0. The sessions are `sugarbeet/3_charmont_2017_1`, the best of the 11 by mean F1, and `maize/2_pleinefougeres_2019_1`, the worst. The counts are for the whole picture each cut-out comes from. This is a public rebuild of a method I have used in client work, on public data. No client code or data is in it.
 
@@ -29,7 +29,7 @@ On the held-out sessions DINOv2 passes about as many sessions as the index does 
 
 1. **Features.** A frozen model gives one descriptor per cell of a grid laid over the picture. The `dino` engine is DINOv2 ViT-S/14, 384 channels. The `shuffle` engine is the ImageNet ShuffleNetV2 x0.5 of torchvision, stage 2 (48 channels, a cell every 8 pixels). Padding is filled with the mean colour before the model sees it, and cells that are mostly padding are never used. Large pictures are cut into tiles with a margin and stitched.
 2. **Plant size, from the clicks.** A first pass with the small network at the picture's own resolution fits a classifier on the clicks. The plant size is twice the median distance at which its score falls half way from its peak to the background. It works from one click and never sees a box size.
-3. **Scale.** The cell side is `step` times the plant size, rounded to a rung of a ladder of scales (quarter octaves). One set of settings covers plants from 16 to 68 pixels across, so no setting is in pixels.
+3. **Scale.** The cell side is `step` times the plant size, rounded to a rung of a ladder of scales (quarter octaves). No setting is in pixels, so one set of settings served every session; the estimated plant sizes ran from 16 to 68 pixels.
 4. **Classifier.** Ridge logistic regression in numpy, fitted on the cells under the clicks. A real user gives no negatives, so 400 are guessed from the usable cells at least 1.5 plant sizes from every click. It is fitted on one picture and applied to the others unchanged.
 5. **Peaks.** A peak is the highest cell in a window, above a threshold that is a fraction of the median score at the clicks, and no two are closer than `nms` plant sizes. It is placed with a parabola through its neighbours.
 
@@ -39,7 +39,7 @@ The settings of each engine are in [`clickdetect/frozen.json`](clickdetect/froze
 
 The order is in the commit history:
 
-1. [`PROTOCOL.md`](PROTOCOL.md), the code and the tests were committed before any picture of the dataset went through either network. The protocol fixes the split, how the clicks are simulated, the scoring, the pass marks and the tuning grid, and says what I had already seen: I had read the per-session results of exg-plant-counter first, so I knew which sessions are hard for an index.
+1. [`PROTOCOL.md`](PROTOCOL.md), the code and the tests were committed before any picture of the dataset went through either network. The protocol fixes the split, how the clicks are simulated, the scoring, the pass marks and the tuning grid, and says what I had already seen: I had read the per-session results of exg-plant-counter first, so I knew which sessions are hard for an index. In that earlier work I had also looked at one picture of the held-out session `sugarbeet/3_charmont_2017_1` with its boxes drawn, before its split was written; that repo says so, and it applies here too.
 2. The settings and the tuning results were committed before the held-out run.
 3. The 11 held-out sessions were run once, both engines, K = 1, 3, 5, 10 and 20, seeds 0 to 9, and the result was committed as it came out. No setting, no line of the method and no line of the scoring changed afterwards.
 4. The timings were measured after that and committed on their own.
@@ -132,17 +132,14 @@ On this data a third is not enough for either engine. F1 falls steadily as the c
 
 ## Speed
 
-Speed on AMD Ryzen 9 9950X 16-Core Processor, 8 threads, 2026-12-09, Windows-11-10.0.26300-SP0, Python 3.12.10, torch 2.15.0+cpu.
+Measured on 9 December 2026 on an AMD Ryzen 9 9950X with 8 threads, Windows 11, Python 3.12.10 and torch 2.15.0 (CPU), one process and nothing cached.
 
 | Engine | Features of one picture: seconds per megapixel (median, range) | Size pass: seconds | Fit: seconds | Score and peaks: seconds per megapixel | After the last click, features cached: seconds | One picture from clicks to result: seconds per megapixel |
 |---|--:|--:|--:|--:|--:|--:|
 | DINOv2 ViT-S/14 | 2.45 (2.28 to 2.61) | 0.15 | 0.20 | 0.024 | 0.25 | 2.62 (2.48 to 2.77) |
 | ShuffleNetV2 x0.5 | 0.05 (0.04 to 0.10) | 0.16 | 0.01 | 0.004 | 0.02 | 0.15 (0.13 to 0.21) |
 
-  dino: 78 extractions, median 2.41 s per megapixel, from 1.54 to 2.67
-  shuffle: 458 extractions, median 0.07 s per megapixel, from 0.03 to 0.26
-
-Features dominate. The size pass, the fit and the scoring together are about a quarter of a second for DINOv2 and a few hundredths for the small engine once the features exist, which is the time between the last click and the result when a picture's features are already computed. DINOv2 at the frozen cell size takes about two and a half seconds per megapixel of picture on this CPU, the small network a few hundredths. A plot cut-out of the dataset is 1 to 6 megapixels. During the held-out run, the extraction times written as the features were made were 2.41 seconds per megapixel (DINOv2) and 0.07 (small engine), medians, which agrees.
+Features dominate. The size pass, the fit and the scoring together are about a quarter of a second for DINOv2 and a few hundredths for the small engine once the features exist, which is the time between the last click and the result when a picture's features are already computed. DINOv2 at the frozen cell size takes about two and a half seconds per megapixel of picture on this CPU, the small network a few hundredths. A plot cut-out of the dataset is 1 to 6 megapixels. During the held-out run, the extraction times written as the features were made had medians of 2.41 seconds per megapixel for DINOv2 (78 extractions, from 1.54 to 2.67) and 0.07 for the small engine (458 extractions, from 0.03 to 0.26), which agrees.
 
 ## Where it fails
 
@@ -193,7 +190,9 @@ The feature cache of the tuning run grew to 11.4 GB and the held-out run to 3.5 
 December 2026 on Windows 11 with Python 3.12.10, torch 2.15.0 (CPU), torchvision 0.29.2, NumPy 2.5.4 and OpenCV 5.1.0, on an AMD Ryzen 9 9950X (16 cores, 8 threads used), no GPU.
 
 - The tuning search of both engines on the 16 tuning sessions (69 settings for DINOv2, 46 for the small engine), the tuning sessions scored with the frozen settings, the stride test, one run on the held-out sessions, and the timings.
-- 58 tests and 1 that needs torch and the weights, on drawn fields and a fake feature function. I ran them on Python 3.12 on this machine, and without torch with one skipped. The workflow runs them on Python 3.11 and 3.13 on every push; I have not seen it run.
+- `pytest`: 58 tests pass on drawn fields and a fake feature function. One more test runs the real small network and is skipped when torch or its weights are missing; with the weights present it passed here too.
+- `clickdetect find` from the command line on two pictures of a tuning session with 5 clicks, both engines: it wrote the CSV, GeoJSON and overlay files. With the DINOv2 engine it took 32.6 seconds for 10.7 megapixels, loading the models included, and marked 173 points on a picture with 178 labelled plants.
+- The workflow runs the 58 tests without torch on Python 3.11 and 3.13 on every push.
 
 ## Limits
 
