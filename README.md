@@ -192,7 +192,7 @@ December 2026 on Windows 11 with Python 3.12.10, torch 2.15.0 (CPU), torchvision
 - The tuning search of both engines on the 16 tuning sessions (69 settings for DINOv2, 46 for the small engine), the tuning sessions scored with the frozen settings, the stride test, one run on the held-out sessions, and the timings.
 - `pytest`: 58 tests pass on drawn fields and a fake feature function. One more test runs the real small network and is skipped when torch or its weights are missing; with the weights present it passed here too.
 - `clickdetect find` from the command line on two pictures of a tuning session with 5 clicks, both engines: it wrote the CSV, GeoJSON and overlay files. With the DINOv2 engine it took 32.6 seconds for 10.7 megapixels, loading the models included, and marked 173 points on a picture with 178 labelled plants.
-- The workflow runs the 58 tests without torch on Python 3.11 and 3.13 on every push.
+- On GitHub Actions the first push ran the tests without torch on Python 3.11 and on 3.13: 58 passed and 1 skipped on both.
 
 ## Limits
 
